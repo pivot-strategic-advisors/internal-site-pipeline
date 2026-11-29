@@ -1,3 +1,74 @@
 # internal-site-pipeline
 
-Shared GitHub Actions pipeline for Pivot client websites.
+The shared GitHub Actions pipeline for Pivot client websites. Each site is plain HTML, CSS and
+JavaScript, built by a small script and served by Cloudflare Workers Static Assets.
+
+| Event in the client repo | What runs |
+| --- | --- |
+| Pull request from a branch in the repo | build check → UI tests → preview link posted on the PR |
+| Pull request from a fork | build check → UI tests (no secrets, no preview) |
+| Push to the default branch | build check → UI tests → production deploy |
+
+Production only deploys after the build check and UI tests both pass.
+
+## Using it
+
+`.github/workflows/deploy.yml` in the client repo:
+
+```yaml
+name: Deploy
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+  pull-requests: write # the preview job comments its link
+jobs:
+  site:
+    uses: pivot-strategic-advisors/internal-site-pipeline/.github/workflows/site.yml@v1
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+```
+
+### Inputs
+
+| Input | Default | |
+| --- | --- | --- |
+| `build-command` | `python3 scripts/build.py` | Writes the site into the directory `wrangler.jsonc` names |
+| `ui-tests` | `true` | Runs `npx playwright test` from the client repo |
+| `node-version` | `24` | |
+
+### Secrets
+
+Passed explicitly by the caller: `CLOUDFLARE_API_TOKEN` (a token dedicated to that one site,
+**Workers Scripts: Edit** on one account) and `CLOUDFLARE_ACCOUNT_ID`.
+
+### What the client repo must contain
+
+- `wrangler.jsonc` with the Worker `name`, `assets.directory`, `workers_dev` and
+  `"preview_urls": true`. The pipeline reads everything about the site from here; it takes no
+  site name.
+- `package.json` and `package-lock.json` with `wrangler` as a dev dependency (plus
+  `@playwright/test` when `ui-tests` is on). Pin exact versions.
+- A Playwright config and tests, when `ui-tests` is on. The tests belong to the site: the
+  pipeline runs them and owns none of them.
+
+`template-client-site` has all of this.
+
+## Versioning
+
+Callers pin `@v1`. Fixes that change no behaviour for callers move the `v1` tag, so every site
+picks them up on its next run. Anything a caller would have to change for gets `v2`. Every release
+is also tagged exactly (`v1.0.0`, `v1.0.1`, …) so a site can pin one if it needs to.
+
+## Security notes
+
+- The preview job only runs for branches in the client's own repo. Fork PRs never get the token.
+- Inputs reach the shell through environment variables, never by expanding `${{ }}` inside a
+  script.
+- Third-party actions are pinned to commit SHAs. Wrangler's version comes from each site's
+  lockfile.
+- This repo is public and holds no secrets. A client repo moved out of the organization keeps
+  deploying.
