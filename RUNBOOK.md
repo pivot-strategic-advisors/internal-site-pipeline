@@ -1,0 +1,117 @@
+# New client site runbook
+
+From nothing to a client website that previews every change and deploys to production on
+Cloudflare. **[script]** steps are done by `scripts/new-client.sh`; **[you]** steps are manual.
+
+A site is three things: a GitHub repo `pivot-strategic-advisors/client-<name>-site`, made from
+[`template-client-site`](https://github.com/pivot-strategic-advisors/template-client-site); a
+Cloudflare Worker `<name>-site`; and a Cloudflare token used only by that repo.
+
+## Before you start
+
+- On your machine: `gh` (logged in as an org owner: `gh auth status`), `git`, `python3`, Node 24 with
+  `npm`, and `jq`.
+- Choose `<name>`: lowercase letters, digits and dashes, short (`acme`, `river-pantry`). It becomes
+  the repo name `client-<name>-site` and the Worker name `<name>-site`, which is in the dev URL.
+- Clone this repo for the script: `gh repo clone pivot-strategic-advisors/internal-site-pipeline`.
+
+## 1. Create the site's Cloudflare token [you]
+
+Each site gets its own token, so revoking one affects only that site.
+
+1. Cloudflare dashboard → **My Profile → API Tokens → Create Token → Create Custom Token**.
+2. Name: `github-actions client-<name>-site`.
+3. Permissions: **Account → Workers Scripts → Edit**. Nothing else.
+4. Account Resources: **Include → the one Pivot account**.
+5. Leave Zone Resources empty for now (step 6 adds them when the domain moves).
+6. Create, and keep the page open: the token is shown once.
+7. Also copy the **Account ID** (Workers & Pages → Overview, right-hand column).
+
+Don't paste either value anywhere except the prompt in step 2.
+
+## 2. Create the repo, set secrets, open the setup PR [script]
+
+From the folder where the site's local clone should go:
+
+```sh
+path/to/internal-site-pipeline/scripts/new-client.sh <name>
+```
+
+It:
+
+1. creates `client-<name>-site` from the template (private) and clones it here
+2. asks for `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`; paste each when prompted (input is
+   hidden and never passed as an argument)
+3. on a `setup` branch: sets the Worker name in `wrangler.jsonc`, deletes the template's
+   self-check, builds, pushes, and opens a pull request
+4. waits for the checks and prints the **preview link**
+
+Re-running it skips whatever is already done. If it stops, it says which step and why.
+
+The template's first commit on `main` may start a Deploy run that fails (no secrets, placeholder
+name). That is expected, and nothing is deployed.
+
+## 3. First production deploy [you]
+
+Open the preview link and check the placeholder site loads. Then merge the setup pull request.
+That deploys production to `https://<name>-site.<account-subdomain>.workers.dev`, which the
+Actions run shows under "Deploy to Cloudflare".
+
+## 4. Put the client's site in [you]
+
+In pull requests, as for any change: pages in `src/pages/`, menu and footer in `src/partials/`,
+colors and fonts in `assets/css/01-colors-and-fonts.css`, photos in `assets/images/`. Update the
+README title and page table. Each PR gets its own preview link.
+
+- If the site needs a new external source (web fonts, an embedded map), loosen the CSP in
+  `src/_headers` for exactly that source; the tests fail on anything it blocks.
+- Interactive features (forms, pop-ups, filters) get their own test file in `tests/`, as Red Tail's
+  `tests/site.spec.js` does.
+
+## 5. Protect `main` and invite the client [you] — **blocked**
+
+**Blocked until we decide how clients get access.** On the Free plan, a private repo has no
+branch protection, so a client with Write could push straight to `main` and publish. Options:
+public client repos, the Team plan, or clients with Triage instead of Write (see
+`docs/github-plan.md` once written). Until then, don't invite clients. Content requests come to
+Pivot, and Pivot opens the PRs.
+
+Once decided, this step will be:
+- branch protection on `main`: require a pull request, 1 approving review, CODEOWNERS review,
+  and the "site / Build check" and "site / UI tests" checks
+- invite the client: Settings → Collaborators → Add people, with the agreed role
+
+## 6. Custom domain [you]
+
+When the client's domain is an active zone on the same Cloudflare account:
+
+1. Edit the site's token: add **Zone → Workers Routes → Edit** and **Zone → DNS → Edit**, limited
+   to that zone.
+2. In a pull request, in `wrangler.jsonc`: add the `routes` from the comment there (bare domain
+   and `www`) and set `"workers_dev": false`.
+3. Merge. Wrangler attaches both hostnames and creates their DNS records and certificates.
+4. Check both `https://` addresses load, then add a Redirect Rule on the zone so one forwards to
+   the other.
+
+## Day to day
+
+- **Undo a bad publish:** in the site's clone, `npx wrangler rollback` (pick the previous version),
+  then revert the commit on `main`. `npx wrangler deployments list` shows the history.
+- **Rotate a token:** create a new one as in step 1, run `gh secret set CLOUDFLARE_API_TOKEN -R
+  pivot-strategic-advisors/client-<name>-site`, then delete the old token in Cloudflare.
+
+## An existing repo instead of a new one
+
+If the client already has a repo with a little code in it, merge the template in rather than
+creating a new repo:
+
+```sh
+git remote add template git@github.com:pivot-strategic-advisors/template-client-site.git
+git fetch template main
+git merge --allow-unrelated-histories template/main   # fix any README / .gitignore conflicts
+```
+
+Then do by hand what step 2 does: set `"name"` in `wrangler.jsonc` to `<name>-site`, delete
+`.github/workflows/template-check.yml`, run `gh secret set` for both secrets, and open a pull
+request. If the repo has its own structure, adopt just the pipeline instead (see README, "What
+the client repo must contain").
