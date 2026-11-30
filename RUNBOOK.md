@@ -29,7 +29,7 @@ Each site gets its own token, so revoking one affects only that site.
 
 Don't paste either value anywhere except the prompt in step 2.
 
-## 2. Create the repo, set secrets, open the setup PR [script]
+## 2. Create the repo, set secrets, first deploy [script]
 
 From the folder where the site's local clone should go:
 
@@ -42,20 +42,22 @@ It:
 1. creates `client-<name>-site` from the template (private) and clones it here
 2. asks for `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`; paste each when prompted (input is
    hidden and never passed as an argument)
-3. on a `setup` branch: sets the Worker name in `wrangler.jsonc`, deletes the template's
-   self-check, builds, pushes, and opens a pull request
-4. waits for the checks and prints the **preview link**
+3. commits the setup to `main`: sets the Worker name in `wrangler.jsonc` and deletes the
+   template's self-check
+4. waits for that commit's checks and deploy, and prints the **live address**
+
+The setup goes straight to `main`, not through a pull request, because Cloudflare can only make a
+preview of a Worker that already exists. This first deploy creates it, with the placeholder site.
 
 Re-running it skips whatever is already done. If it stops, it says which step and why.
 
-The template's first commit on `main` may start a Deploy run that fails (no secrets, placeholder
-name). That is expected, and nothing is deployed.
+The template's own first commit on `main` starts a Deploy run that fails (no secrets yet,
+placeholder name). That is expected, and nothing is deployed.
 
-## 3. First production deploy [you]
+## 3. Check the first deploy [you]
 
-Open the preview link and check the placeholder site loads. Then merge the setup pull request.
-That deploys production to `https://<name>-site.<account-subdomain>.workers.dev`, which the
-Actions run shows under "Deploy to Cloudflare".
+Open the live address the script printed (`https://<name>-site.<account-subdomain>.workers.dev`)
+and check the placeholder site loads. From here on, every pull request gets a preview link.
 
 ## 4. Put the client's site in [you]
 
