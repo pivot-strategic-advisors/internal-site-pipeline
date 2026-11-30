@@ -72,3 +72,7 @@ is also tagged exactly (`v1.0.0`, `v1.0.1`, …) so a site can pin one if it nee
   lockfile.
 - This repo is public and holds no secrets. A client repo moved out of the organization keeps
   deploying.
+
+## New client sites
+
+[RUNBOOK.md](RUNBOOK.md) goes from nothing to a site that deploys to production, and `scripts/new-client.sh` automates most of it.
