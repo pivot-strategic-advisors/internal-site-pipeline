@@ -91,9 +91,15 @@ When the client's domain is an active zone on the same Cloudflare account:
    to that zone.
 2. In a pull request, in `wrangler.jsonc`: add the `routes` from the comment there (bare domain
    and `www`) and set `"workers_dev": false`.
-3. Merge. Wrangler attaches both hostnames and creates their DNS records and certificates.
-4. Check both `https://` addresses load, then add a Redirect Rule on the zone so one forwards to
-   the other.
+3. In the zone's DNS, delete any A, AAAA or CNAME records for the bare domain and `www` left by the
+   old host (Wix, Squarespace, …). Wrangler won't attach a custom domain over them. Leave MX and
+   TXT records alone: they are the client's email.
+4. Merge. Wrangler attaches both hostnames and creates their DNS records and certificates.
+5. Check both `https://` addresses load, then add a Redirect Rule on the zone so one forwards to
+   the other (Rules → Redirect Rules → "Redirect from WWW to root", 301, preserve query string).
+   A new hostname can take ~5 minutes to stop serving the old host.
+6. SSL/TLS → Edge Certificates → turn on **Always Use HTTPS**, so `http://` redirects. The site's
+   `_headers` sends HSTS for browsers that have already visited over HTTPS.
 
 ## Day to day
 
