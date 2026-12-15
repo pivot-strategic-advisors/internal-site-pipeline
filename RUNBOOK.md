@@ -70,18 +70,28 @@ README title and page table. Each PR gets its own preview link.
 - Interactive features (forms, pop-ups, filters) get their own test file in `tests/`, as Red Tail's
   `tests/site.spec.js` does.
 
-## 5. Protect `main` and invite the client [you] — **blocked**
+## 5. Give the client access [you, script]
 
-**Blocked until we decide how clients get access.** On the Free plan, a private repo has no
-branch protection, so a client with Write could push straight to `main` and publish. Options:
-public client repos, the Team plan, or clients with Triage instead of Write (see
-`docs/github-plan.md` once written). Until then, don't invite clients. Content requests come to
-Pivot, and Pivot opens the PRs.
+Once the site is set up, give the client Write on their own repo, so they can edit with Claude and
+get preview links:
 
-Once decided, this step will be:
-- branch protection on `main`: require a pull request, 1 approving review, CODEOWNERS review,
-  and the "site / Build check" and "site / UI tests" checks
-- invite the client: Settings → Collaborators → Add people, with the agreed role
+```sh
+path/to/internal-site-pipeline/scripts/onboard-client.sh <name> <client-github-login>          # check only
+CLIENT_GUIDE=<their how-to link> PREVIEW_HOST=<account>.workers.dev \
+  path/to/internal-site-pipeline/scripts/onboard-client.sh <name> <client-github-login> --apply
+```
+
+It checks the repo is set up (secrets, Worker name, `CLAUDE.md` and `AGENTS.md`), tidies four repo
+settings (delete branches after merge, no forks, no wiki or projects tabs), gives the client Write,
+checks they can't see any other client's repo, and prints the message to send them. `--remove` takes
+their access away. Run without a flag first: it changes nothing and lists what `--apply` would do.
+
+**Pilot phase: there are no guardrails yet.** On the Free plan a private repo has no branch
+protection, so a client with Write can publish without review. "Only Pivot publishes" is a rule in
+`CLAUDE.md` and `AGENTS.md`, not a lock. This is accepted for now, with friendly clients only, while
+pricing for the service is worked out. Guardrails (Team plan, a protected `main` that needs Pivot's
+approval, and the deploy token kept where a client's branch can't reach it) come with that
+decision, and before access goes to anyone who isn't a friendly pilot.
 
 ## 6. Custom domain [you]
 
