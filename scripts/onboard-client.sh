@@ -79,9 +79,12 @@ WORKER=$(get -H "Accept: application/vnd.github.raw" "$R/contents/wrangler.jsonc
 # Tidy settings that make the client's experience simpler. Harmless to the pipeline.
 WANT='{"delete_branch_on_merge":true,"allow_forking":false,"has_wiki":false,"has_projects":false}'
 HAVE=$(echo "$REPO_JSON" | jq -c '{delete_branch_on_merge,allow_forking,has_wiki,has_projects}')
-if [ "$HAVE" = "$(echo "$WANT" | jq -c .)" ]; then ok "repository settings tidy"
-elif apply; then gh api -X PATCH "$R" --input - <<<"$WANT" >/dev/null; did "deleted branches after merge, no forks, no wiki or projects tab"
-else todo "set: delete branch after merge, no forks, hide wiki and projects tabs"; fi
+# Send only the settings that differ: GitHub rejects allow_forking (HTTP 422) when the org already
+# forbids forking private repos, even when the value sent is false.
+CHANGE=$(jq -cn --argjson w "$WANT" --argjson h "$HAVE" '$w | with_entries(select(.value != $h[.key]))')
+if [ "$CHANGE" = "{}" ]; then ok "repository settings tidy"
+elif apply; then gh api -X PATCH "$R" --input - <<<"$CHANGE" >/dev/null; did "repository settings: $CHANGE"
+else todo "set repository settings: $CHANGE"; fi
 
 # ---------------------------------------------------------------------------
 head1 "3. The client: $CLIENT"
