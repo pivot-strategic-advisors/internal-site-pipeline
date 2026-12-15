@@ -5,8 +5,9 @@
 #
 # Makes pivot-strategic-advisors/client-<name>-site (private) with a Worker named <name>-site,
 # clones it into the current directory, sets the two Cloudflare secrets (you paste them when
-# asked; they are never echoed or passed as arguments), commits the setup (Worker name, template
-# self-check removed) to main, and waits for that first deploy of the placeholder site.
+# asked; they are never echoed or passed as arguments), asks how Claude agent work is billed,
+# commits the setup (Worker name, agent billing in CLAUDE.md, template self-check removed) to
+# main, and waits for that first deploy of the placeholder site.
 #
 # The setup goes straight to main, not through a pull request, because Cloudflare can only
 # preview a Worker that already exists: the first deploy creates it. Every pull request after
@@ -80,9 +81,27 @@ if grep -q '"name": "REPLACE_ME"' wrangler.jsonc; then
   sed -i.bak "s/\"name\": \"REPLACE_ME\"/\"name\": \"$WORKER\"/" wrangler.jsonc && rm wrangler.jsonc.bak
   grep -q "\"name\": \"$WORKER\"" wrangler.jsonc || die "could not set the Worker name in wrangler.jsonc"
   [ ! -e .github/workflows/template-check.yml ] || git rm --quiet .github/workflows/template-check.yml
+  billing_line='^Agent billing: `ASK`$'
+  if grep -q "$billing_line" CLAUDE.md; then
+    echo "How is Claude agent work on this site billed?"
+    echo "  1) plugin (API)   engineering-roles agents, per token on the Anthropic API key"
+    echo "  2) subscription   main session only, on the Claude subscription"
+    while :; do
+      read -r -p "Choose 1 or 2: " choice
+      case $choice in
+        1) BILLING='plugin (API)'; break ;;
+        2) BILLING='subscription'; break ;;
+      esac
+    done
+    sed -i.bak "s/$billing_line/Agent billing: \`$BILLING\`/" CLAUDE.md && rm CLAUDE.md.bak
+    grep -qx "Agent billing: \`$BILLING\`" CLAUDE.md || die "could not set Agent billing in CLAUDE.md"
+    git add CLAUDE.md
+  else
+    echo "CLAUDE.md has no 'Agent billing: \`ASK\`' line; billing not set"
+  fi
   python3 scripts/build.py
   git add wrangler.jsonc
-  git commit --quiet -m "Set up $WORKER" -m "Worker name $WORKER; template self-check removed."
+  git commit --quiet -m "Set up $WORKER" -m "Worker name $WORKER; agent billing ${BILLING:-unset}; template self-check removed."
   git push --quiet origin main
   echo "pushed $(git rev-parse --short HEAD)"
 else

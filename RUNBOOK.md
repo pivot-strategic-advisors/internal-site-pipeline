@@ -42,9 +42,12 @@ It:
 1. creates `client-<name>-site` from the template (private) and clones it here
 2. asks for `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`; paste each when prompted (input is
    hidden and never passed as an argument)
-3. commits the setup to `main`: sets the Worker name in `wrangler.jsonc` and deletes the
-   template's self-check
-4. waits for that commit's checks and deploy, and prints the **live address**
+3. asks how Claude agent work on the site is billed: `plugin (API)` (the `engineering-roles`
+   agents, per token on the Anthropic API key) or `subscription` (main session only), and
+   records the answer in the site's `CLAUDE.md`
+4. commits the setup to `main`: sets the Worker name in `wrangler.jsonc`, the agent billing in
+   `CLAUDE.md`, and deletes the template's self-check
+5. waits for that commit's checks and deploy, and prints the **live address**
 
 The setup goes straight to `main`, not through a pull request, because Cloudflare can only make a
 preview of a Worker that already exists. This first deploy creates it, with the placeholder site.
