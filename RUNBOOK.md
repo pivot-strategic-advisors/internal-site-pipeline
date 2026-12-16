@@ -103,7 +103,10 @@ When the client's domain is an active zone on the same Cloudflare account:
 1. Edit the site's token: add **Zone → Workers Routes → Edit** and **Zone → DNS → Edit**, limited
    to that zone.
 2. In a pull request, in `wrangler.jsonc`: add the `routes` from the comment there (bare domain
-   and `www`) and set `"workers_dev": false`.
+   and `www`) and set `"workers_dev": false`. In the same pull request, give the live site check
+   its new address in `.github/workflows/deploy.yml`, under `uses:`:
+   `with: { site-url: "https://<domain>" }`. With no workers.dev address, the check fails
+   without it.
 3. In the zone's DNS, delete any A, AAAA or CNAME records for the bare domain and `www` left by the
    old host (Wix, Squarespace, …). Wrangler won't attach a custom domain over them. Leave MX and
    TXT records alone: they are the client's email.
@@ -116,6 +119,9 @@ When the client's domain is an active zone on the same Cloudflare account:
 
 ## Day to day
 
+- **"Live site check" failed after a deploy:** the deploy went out, but a page didn't load, or
+  loaded without its security headers. The run's summary lists which. Undo the publish (below)
+  unless the cause is obvious and quick to fix.
 - **Undo a bad publish:** in the site's clone, `npx wrangler rollback` (pick the previous version),
   then revert the commit on `main`. `npx wrangler deployments list` shows the history.
 - **Rotate a token:** create a new one as in step 1, run `gh secret set CLOUDFLARE_API_TOKEN -R
