@@ -39,6 +39,7 @@ jobs:
 | `build-command` | `python3 scripts/build.py` | Writes the site into the directory `wrangler.jsonc` names |
 | `ui-tests` | `true` | Runs `npx playwright test` from the client repo |
 | `node-version` | `24` | |
+| `site-url` | empty | Address the live site check loads after a deploy. Empty uses the workers.dev address; set it when the site moves to its own domain |
 
 ### Secrets
 

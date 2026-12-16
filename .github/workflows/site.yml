@@ -5,7 +5,7 @@ name: Site
 #
 #   pull request (same repo)  check → ui → preview link posted on the PR
 #   pull request (fork)       check → ui (no secrets, no preview)
-#   push to default branch    check → ui → deploy
+#   push to default branch    check → ui → deploy → live site check
 #
 # The caller's `permissions` are the ceiling; each job below asks only for what it needs.
 
@@ -23,6 +23,12 @@ on:
       node-version:
         type: string
         default: "24"
+      site-url:
+        description: >-
+          Live address the check after a deploy loads, e.g. https://example.org. Leave empty to
+          use the workers.dev address; set it once the site moves to its own domain.
+        type: string
+        default: ""
     secrets:
       CLOUDFLARE_API_TOKEN:
         required: true
@@ -139,6 +145,8 @@ jobs:
     concurrency:
       group: deploy-${{ github.repository }}
       cancel-in-progress: false
+    outputs:
+      url: ${{ steps.deploy.outputs.url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -152,7 +160,79 @@ jobs:
         env:
           BUILD: ${{ inputs.build-command }}
         run: bash -c "$BUILD"
-      - run: npx wrangler deploy
+      - name: Deploy
+        id: deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler.ndjson
+        run: |
+          npx wrangler deploy
+          url=$(jq -r 'select(.type=="deploy") | .targets[]? | select(test("^https://[^ ]+\\.workers\\.dev$"))' \
+            "$RUNNER_TEMP/wrangler.ndjson" | head -1)
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+  live:
+    name: Live site check
+    needs: deploy
+    # `always()` because deploy's own `always()` doesn't carry over: without it, a skipped `ui`
+    # (ui-tests: false) would skip this job too.
+    if: always() && needs.deploy.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Built again only to list the pages to load; nothing from this build is published.
+      - name: Build
+        env:
+          BUILD: ${{ inputs.build-command }}
+        run: bash -c "$BUILD"
+      - name: Load every page on the live site
+        env:
+          SITE_URL: ${{ inputs.site-url || needs.deploy.outputs.url }}
+        run: |
+          set -uo pipefail
+          SITE_URL=${SITE_URL%/}
+          if [ -z "$SITE_URL" ]; then
+            echo "::error::No live address: wrangler reported no workers.dev URL. Set the site-url input."
+            exit 1
+          fi
+          dir=$(sed -n 's/^[[:space:]]*"directory":[[:space:]]*"\([^"]*\)".*/\1/p' wrangler.jsonc | head -1)
+          if [ ! -d "$dir" ]; then
+            echo "::error::The assets directory in wrangler.jsonc ('$dir') wasn't found after the build."
+            exit 1
+          fi
+          pages=()
+          while IFS= read -r p; do pages+=("$p"); done \
+            < <(cd "$dir" && find . -name index.html | sed 's|^\./||; s|index\.html$||' | sort)
+          bad=0
+          # Retries cover the few seconds a new deploy can take to reach every Cloudflare location.
+          fetch() {
+            for _ in 1 2 3 4 5 6; do
+              code=$(curl -s -o /dev/null -D "$RUNNER_TEMP/headers" -w '%{http_code}' --max-time 15 "$SITE_URL/$1") || code=000
+              [ "$code" = "$2" ] && return 0
+              sleep 5
+            done
+            return 1
+          }
+          echo "Live site check: $SITE_URL" >> "$GITHUB_STEP_SUMMARY"
+          for p in "${pages[@]}"; do
+            problem=""
+            if ! fetch "$p" 200; then problem="HTTP $code"
+            elif ! grep -qi '^content-security-policy:' "$RUNNER_TEMP/headers"; then problem="no Content-Security-Policy header"
+            elif ! grep -qi '^x-content-type-options: *nosniff' "$RUNNER_TEMP/headers"; then problem="no X-Content-Type-Options header"
+            fi
+            if [ -n "$problem" ]; then echo "::error::/$p: $problem"; echo "- /$p: $problem" >> "$GITHUB_STEP_SUMMARY"; bad=1
+            else echo "ok /$p"; fi
+          done
+          if ! fetch "no-such-page-$GITHUB_RUN_ID/" 404; then
+            echo "::error::An unknown address returned HTTP $code, not 404"; bad=1
+          fi
+          if [ "$bad" = 0 ]; then
+            echo "All ${#pages[@]} pages load with their security headers." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "To undo the publish: npx wrangler rollback (RUNBOOK.md, Day to day)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$bad"
