@@ -77,3 +77,7 @@ is also tagged exactly (`v1.0.0`, `v1.0.1`, …) so a site can pin one if it nee
 ## New client sites
 
 [RUNBOOK.md](RUNBOOK.md) goes from nothing to a site that deploys to production, and `scripts/new-client.sh` automates most of it.
+
+`scripts/sync-template.py` keeps existing sites in line with the template: it reports which
+shared files a site has let drift and, with `--apply`, opens a pull request to fix them
+(RUNBOOK.md, "Day to day").

@@ -124,6 +124,15 @@ When the client's domain is an active zone on the same Cloudflare account:
   unless the cause is obvious and quick to fix.
 - **Undo a bad publish:** in the site's clone, `npx wrangler rollback` (pick the previous version),
   then revert the commit on `main`. `npx wrangler deployments list` shows the history.
+- **After a change to the template merges:** bring every site up to date. From this repo, with
+  the template and the site clones beside it:
+  `scripts/sync-template.py ../client-*-site` lists, per site, which shared files differ from
+  the template (it changes nothing). Add `--apply` to open a draft pull request on each drifted
+  site; check its preview and merge as for any change. The shared files are the ones listed in
+  the template's `.github/template-files.txt`. A site that needs its own version of one lists
+  the path in its own `.github/template-skip.txt`. `CLAUDE.md` is merged: the template's text
+  above `## This site`, the site's own below it. A site reported as `by hand` has no such
+  heading yet; move its own rules under one, once.
 - **Rotate a token:** create a new one as in step 1, run `gh secret set CLOUDFLARE_API_TOKEN -R
   pivot-strategic-advisors/client-<name>-site`, then delete the old token in Cloudflare.
 
