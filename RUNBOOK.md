@@ -106,7 +106,12 @@ When the client's domain is an active zone on the same Cloudflare account:
    and `www`) and set `"workers_dev": false`. In the same pull request, give the live site check
    its new address in `.github/workflows/deploy.yml`, under `uses:`:
    `with: { site-url: "https://<domain>" }`. With no workers.dev address, the check fails
-   without it.
+   without it. Also in that pull request, add `src/site-url.txt` holding the one line
+   `https://<domain>` (the address visitors should end up on, bare or `www`): the build then
+   writes each page's canonical link, `sitemap.xml` and `robots.txt`. The layout needs
+   `<link rel="canonical" href="{{url}}">` in its `<head>`; the tests say so if it is missing.
+   The file can go in earlier than cutover, so the workers.dev copy already points search
+   engines at the real domain.
 3. In the zone's DNS, delete any A, AAAA or CNAME records for the bare domain and `www` left by the
    old host (Wix, Squarespace, …). Wrangler won't attach a custom domain over them. Leave MX and
    TXT records alone: they are the client's email.
