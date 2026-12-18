@@ -132,7 +132,7 @@ When the client's domain is an active zone on the same Cloudflare account:
 - **After a change to the template merges:** bring every site up to date. From this repo, with
   the template and the site clones beside it:
   `scripts/sync-template.py ../client-*-site` lists, per site, which shared files differ from
-  the template (it changes nothing). Add `--apply` to open a draft pull request on each drifted
+  the template (it changes nothing). Add `--apply` to open a pull request on each drifted
   site; check its preview and merge as for any change. The shared files are the ones listed in
   the template's `.github/template-files.txt`. A site that needs its own version of one lists
   the path in its own `.github/template-skip.txt`. `CLAUDE.md` is merged: the template's text

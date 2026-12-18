@@ -5,11 +5,13 @@ JavaScript, built by a small script and served by Cloudflare Workers Static Asse
 
 | Event in the client repo | What runs |
 | --- | --- |
-| Pull request from a branch in the repo | build check → UI tests → preview link posted on the PR |
-| Pull request from a fork | build check → UI tests (no secrets, no preview) |
+| Draft pull request from a branch in the repo | build check → preview link posted on the PR |
+| The same, once marked ready for review | build check → UI tests → preview link posted on the PR |
+| Pull request from a fork | build check → UI tests once ready (no secrets, no preview) |
 | Push to the default branch | build check → UI tests → production deploy |
 
-Production only deploys after the build check and UI tests both pass.
+Production only deploys after the build check and UI tests both pass. UI tests don't run on a
+draft pull request, so pushes while someone is still iterating cost only a build and a preview.
 
 ## Using it
 
@@ -21,6 +23,8 @@ on:
   push:
     branches: [main]
   pull_request:
+    # UI tests skip draft pull requests; ready_for_review runs them when one is marked ready.
+    types: [opened, synchronize, reopened, ready_for_review]
 permissions:
   contents: read
   pull-requests: write # the preview job comments its link

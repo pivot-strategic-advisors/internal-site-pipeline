@@ -3,8 +3,9 @@ name: Site
 # Build, test, preview and deploy a static site to Cloudflare Workers Static Assets.
 # Called from a client repo. See README.md for the caller and what the repo must contain.
 #
-#   pull request (same repo)  check → ui → preview link posted on the PR
-#   pull request (fork)       check → ui (no secrets, no preview)
+#   pull request, draft       check → preview link posted on the PR
+#   pull request, ready       check → ui → preview link posted on the PR
+#   pull request (fork)       check → ui when ready (no secrets, no preview)
 #   push to default branch    check → ui → deploy → live site check
 #
 # The caller's `permissions` are the ceiling; each job below asks only for what it needs.
@@ -57,7 +58,11 @@ jobs:
 
   ui:
     name: UI tests
-    if: inputs.ui-tests
+    # Not on draft pull requests: while someone is still iterating they get the build check and
+    # the preview only. The tests run when the pull request is marked ready for review (the
+    # caller must list the `ready_for_review` type), on every push to it after that, and always
+    # before a production deploy.
+    if: inputs.ui-tests && !(github.event_name == 'pull_request' && github.event.pull_request.draft)
     # Pinned rather than ubuntu-latest: Playwright lags new Ubuntu releases for Chromium builds.
     runs-on: ubuntu-24.04
     timeout-minutes: 15

@@ -2,7 +2,7 @@
 """Find where client sites have drifted from template-client-site, and bring them back.
 
     scripts/sync-template.py <site-clone>...            # check only, changes nothing
-    scripts/sync-template.py --apply <site-clone>...    # open a draft pull request on each drifted site
+    scripts/sync-template.py --apply <site-clone>...    # open a pull request on each drifted site
 
     <site-clone> is a local clone of a client site, e.g. ../client-redtail-site.
 
@@ -23,7 +23,8 @@ by hand, and it syncs from then on.
 
 --apply, for each site with files that differ or are missing: makes a `template-sync` branch
 from the site's origin/main, writes the files, runs the site's build, commits, pushes and opens
-a draft pull request, so the site's tests and preview run. It never merges. The clone must have
+a pull request, ready for review (the pipeline skips UI tests on drafts), so the site's tests and
+preview run. It never merges. The clone must have
 no uncommitted changes, and no template-sync branch left from an earlier run.
 
 Exits 1 if any site has drifted (or, with --apply, could not be fully synced), 0 otherwise.
@@ -106,7 +107,7 @@ def compare(template, ref, files, site):
 
 
 def apply(template, ref, site, rows, version):
-    """Branch, write, build, commit, push, draft pull request. Returns the PR's address."""
+    """Branch, write, build, commit, push, pull request. Returns the PR's address."""
     changed = [(p, want) for p, status, want in rows if status in ('differs', 'missing')]
     if git(site, 'status', '--porcelain').stdout.strip():
         return 'not applied: the clone has uncommitted changes'
@@ -134,7 +135,7 @@ def apply(template, ref, site, rows, version):
     git(site, 'push', '--quiet', '-u', 'origin', BRANCH)
     body = (f'Brings this site\'s shared files back in line with `template-client-site` at {version}.\n\n'
             f'{names}\n\nNo content changes. Opened by `internal-site-pipeline/scripts/sync-template.py`.')
-    pr = subprocess.run(['gh', 'pr', 'create', '--draft', '--base', 'main', '--head', BRANCH,
+    pr = subprocess.run(['gh', 'pr', 'create', '--base', 'main', '--head', BRANCH,
                          '--title', title, '--body', body], cwd=site, capture_output=True, text=True)
     if start != 'HEAD':
         git(site, 'checkout', '--quiet', start)
