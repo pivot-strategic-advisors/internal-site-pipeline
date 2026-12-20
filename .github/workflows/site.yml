@@ -6,6 +6,7 @@ name: Site
 #   pull request, draft       check → preview link posted on the PR
 #   pull request, ready       check → ui → preview link posted on the PR
 #   pull request (fork)       check → ui when ready (no secrets, no preview)
+#   pull request (Dependabot) check → ui when ready (no secrets, no preview)
 #   push to default branch    check → ui → deploy → live site check
 #   run by hand or by another workflow (workflow_dispatch), on the default branch: the same
 #
@@ -92,9 +93,14 @@ jobs:
     needs: check
     # Only branches in the caller's own repo. A fork PR gets the checks but never the token
     # (GitHub also withholds secrets from fork PRs on `pull_request`).
+    # Not for runs Dependabot starts either: GitHub withholds the repo's secrets from those too,
+    # so the upload could only fail. Its updates touch test and deploy tools, not the site, and
+    # the build check and UI tests still run. If a person pushes to or re-runs a Dependabot
+    # pull request, they are the actor, the secrets are there, and the preview runs.
     if: >-
       github.event_name == 'pull_request' &&
-      github.event.pull_request.head.repo.full_name == github.repository
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

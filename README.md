@@ -8,6 +8,7 @@ JavaScript, built by a small script and served by Cloudflare Workers Static Asse
 | Draft pull request from a branch in the repo | build check → preview link posted on the PR |
 | The same, once marked ready for review | build check → UI tests → preview link posted on the PR |
 | Pull request from a fork | build check → UI tests once ready (no secrets, no preview) |
+| Pull request from Dependabot | build check → UI tests once ready (no secrets, no preview) |
 | Push to the default branch | build check → UI tests → production deploy |
 | Run by hand, or started by another workflow, on the default branch | the same as a push |
 
