@@ -81,6 +81,8 @@ if grep -q '"name": "REPLACE_ME"' wrangler.jsonc; then
   sed -i.bak "s/\"name\": \"REPLACE_ME\"/\"name\": \"$WORKER\"/" wrangler.jsonc && rm wrangler.jsonc.bak
   grep -q "\"name\": \"$WORKER\"" wrangler.jsonc || die "could not set the Worker name in wrangler.jsonc"
   [ ! -e .github/workflows/template-check.yml ] || git rm --quiet .github/workflows/template-check.yml
+  # build.py's own tests run in the template only (template-check.yml, just removed).
+  [ ! -e tests/test_build.py ] || git rm --quiet tests/test_build.py
   billing_line='^Agent billing: `ASK`$'
   if grep -q "$billing_line" CLAUDE.md; then
     echo "How is Claude agent work on this site billed?"
