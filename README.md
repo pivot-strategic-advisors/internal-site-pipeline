@@ -9,9 +9,16 @@ JavaScript, built by a small script and served by Cloudflare Workers Static Asse
 | The same, once marked ready for review | build check → UI tests → preview link posted on the PR |
 | Pull request from a fork | build check → UI tests once ready (no secrets, no preview) |
 | Push to the default branch | build check → UI tests → production deploy |
+| Run by hand, or started by another workflow, on the default branch | the same as a push |
 
 Production only deploys after the build check and UI tests both pass. UI tests don't run on a
 draft pull request, so pushes while someone is still iterating cost only a build and a preview.
+
+The last row needs `workflow_dispatch:` under `on:` in the caller, which is optional. It
+publishes the default branch as it stands, with a "Run workflow" button on the Deploy workflow.
+A site needs it when one of its own workflows commits to the default branch (a commit made
+with a workflow's own token doesn't count as a push, so nothing would deploy it) and then
+starts Deploy itself. On any other branch a manual run builds and tests but publishes nothing.
 
 ## Using it
 
