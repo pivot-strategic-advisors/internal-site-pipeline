@@ -73,6 +73,31 @@ README title and page table. Each PR gets its own preview link.
 - Interactive features (forms, pop-ups, filters) get their own test file in `tests/`, as Red Tail's
   `tests/site.spec.js` does.
 
+### What search engines read
+
+Do this once the real copy is in, in one pull request. Until then the pages carry the template's
+placeholder descriptions, which must not reach a live domain.
+
+1. **Ask the client what no page says.** Five questions: the organization's legal name; what kind
+   of organization it is (non-profit, local business, school, …); the area it serves; the year it
+   started; and links to its profiles elsewhere (Google Business Profile, social accounts).
+2. **Descriptions.** Have a session write the `description:` line of every page from that page's
+   own copy: one or two plain sentences, 70 to 170 characters, different on every page. These are
+   prose and a first draft from the copy is good enough; they get one revision from real search
+   data later (30 days after launch, below).
+3. **Organization details.** Add one `<script type="application/ld+json">` block at the top of
+   `src/pages/home.html`: `@type` `Organization` (or `NGO`, or `LocalBusiness` for a business
+   people visit or hire locally), with `name`, `telephone`, `email` and `sameAs` copied exactly
+   from what the page shows, plus `legalName`, `areaServed` and `foundingDate` from the client's
+   answers. These are facts: copy them, never compose them. A profile link goes under `sameAs`
+   only if the page links to it too (the footer is the usual place). Leave out `url`, `@id` and
+   `logo` until the site has its address (step 6).
+4. **The client reads them in the preview.** The descriptions are their words in search results.
+
+`tests/search.spec.js` fails a missing, short, long or repeated description, a block that does
+not parse, and a phone, email or link in a block that the page does not show. It cannot tell a
+placeholder from real wording; this step is the only guard against that.
+
 ## 5. Give the client access [you, script]
 
 Once the site is set up, give the client Write on their own repo, so they can edit with Claude and
@@ -121,6 +146,36 @@ When the client's domain is an active zone on the same Cloudflare account:
    A new hostname can take ~5 minutes to stop serving the old host.
 6. SSL/TLS → Edge Certificates → turn on **Always Use HTTPS**, so `http://` redirects. The site's
    `_headers` sends HSTS for browsers that have already visited over HTTPS.
+7. Check the workers.dev copy is gone: `curl -I https://<name>-site.<account>.workers.dev/` must
+   no longer return the site. If it does, `"workers_dev"` is still `true` in `wrangler.jsonc`, and
+   search engines can list a second copy of every page.
+8. In a pull request, give the home page's organization block its address: `url` and `@id`
+   (`https://<domain>/` and `https://<domain>/#organization`) and `logo` (the full address of the
+   logo file).
+9. Google Search Console: add the domain as a property (it verifies with a TXT record in the
+   zone's DNS), then submit `https://<domain>/sitemap.xml` under Sitemaps.
+10. **With the client: their Google Business Profile.** The client owns it, so go through it
+    together. Does one exist? Does its website link point at the new address? Do its name, phone,
+    address and hours match the site? Fix what differs in the profile, or on the site if the
+    profile is right. If there is no profile, ask whether they want one; for an organization
+    people find locally it does more for search than anything on the site.
+11. Put the 30-day check (below) in the calendar, dated 30 days from today.
+
+## 30 days after launch [you]
+
+One pass, with a month of real search data. In Search Console, for the site's property:
+
+- **Pages → indexing.** Every page in the sitemap should be indexed. Look at the reason given for
+  any that is not. The workers.dev address and `pr-…` previews should not appear at all.
+- **Performance → queries and pages.** Which searches show the site, and which pages are shown
+  often but clicked rarely. Those pages are the candidates: rewrite their `description:` toward
+  the words people searched for, in one pull request, and have the client read it in the preview.
+  Leave the rest alone. Without this data a rewrite is a guess.
+- **The business profile.** Its website link still points at the site, and its details still
+  match.
+
+Then stop. Look again only after a change that matters to search: a new page, a new program, a
+change of name or address.
 
 ## Day to day
 
