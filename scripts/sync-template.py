@@ -24,8 +24,9 @@ by hand, and it syncs from then on.
 --apply, for each site with files that differ or are missing: makes a `template-sync` branch
 from the site's origin/main, writes the files, runs the site's build, commits, pushes and opens
 a pull request, ready for review (the pipeline skips UI tests on drafts), so the site's tests and
-preview run. It never merges. The clone must have
-no uncommitted changes, and no template-sync branch left from an earlier run.
+preview run. It never merges. The clone must have no uncommitted changes. A local template-sync
+branch left by an earlier run is deleted if it is exactly what a merged pull request held;
+one that holds anything else, or that still exists on GitHub, stops the sync for that site.
 
 Exits 1 if any site has drifted (or, with --apply, could not be fully synced), 0 otherwise.
 Needs git and python3; --apply also needs gh, logged in.
@@ -106,14 +107,45 @@ def compare(template, ref, files, site):
     return rows
 
 
+def clear_leftover(site):
+    """Make way for a new template-sync branch. Returns why it can't, or None when the way is clear.
+
+    A squash merge leaves the local branch behind with no trace on main, so "is it merged" is
+    asked of GitHub: the branch goes only if its tip is the head of a merged pull request.
+    """
+    def tip(ref):
+        r = git(site, 'rev-parse', '--verify', '--quiet', ref, check=False)
+        return r.stdout.decode().strip() if r.returncode == 0 else None
+
+    if tip(f'refs/remotes/origin/{BRANCH}'):
+        return f'not applied: a {BRANCH} branch is still on GitHub; merge or close its pull request first'
+    local = tip(f'refs/heads/{BRANCH}')
+    if not local:
+        return None
+    if git(site, 'rev-parse', '--abbrev-ref', 'HEAD').stdout.decode().strip() == BRANCH:
+        return f'not applied: the clone is on its {BRANCH} branch; switch to main first'
+    merged = subprocess.run(['gh', 'pr', 'list', '--head', BRANCH, '--state', 'merged', '--limit', '100',
+                             '--json', 'headRefOid', '--jq', '.[].headRefOid'],
+                            cwd=site, capture_output=True, text=True)
+    if merged.returncode:
+        return (f'not applied: a local {BRANCH} branch exists and GitHub could not say whether it was merged: '
+                + merged.stderr.strip())
+    if local not in merged.stdout.split():
+        return (f'not applied: the local {BRANCH} branch ({local[:7]}) is not what any merged pull request held; '
+                'look at it, then delete it by hand')
+    git(site, 'branch', '--quiet', '-D', BRANCH)
+    print(f'  removed the local {BRANCH} branch left by a merged pull request ({local[:7]})')
+    return None
+
+
 def apply(template, ref, site, rows, version):
     """Branch, write, build, commit, push, pull request. Returns the PR's address."""
     changed = [(p, want) for p, status, want in rows if status in ('differs', 'missing')]
     if git(site, 'status', '--porcelain').stdout.strip():
         return 'not applied: the clone has uncommitted changes'
-    if git(site, 'rev-parse', '--verify', '--quiet', f'refs/heads/{BRANCH}', check=False).returncode == 0 \
-            or git(site, 'rev-parse', '--verify', '--quiet', f'refs/remotes/origin/{BRANCH}', check=False).returncode == 0:
-        return f'not applied: a {BRANCH} branch already exists; merge or delete it first'
+    blocked = clear_leftover(site)
+    if blocked:
+        return blocked
     start = git(site, 'rev-parse', '--abbrev-ref', 'HEAD').stdout.decode().strip()
     git(site, 'checkout', '--quiet', '-b', BRANCH, 'origin/main')
     for path, want in changed:
